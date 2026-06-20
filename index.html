@@ -3,60 +3,81 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PPG စုံလုံ - Social App</title>
+    <title>PPG Official</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
-        .container { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
-        textarea { width: 100%; height: 80px; border-radius: 10px; border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; }
-        button { width: 100%; padding: 10px; background: #007bff; color: white; border: none; border-radius: 10px; cursor: pointer; }
-        .post-card { border-bottom: 1px solid #eee; padding: 15px 0; }
-        h2 { text-align: center; color: #333; }
+        body { font-family: sans-serif; max-width: 400px; margin: 0 auto; padding: 20px; }
+        .hidden { display: none; }
+        input, button { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        button { background: #007bff; color: white; cursor: pointer; border: none; }
+        .post { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; border-radius: 5px; }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <h2>PPG စုံလုံ</h2>
-    <div id="auth-section">
+    <div id="loginPage">
+        <h2 style="text-align:center;">PPG Official</h2>
         <input type="email" id="email" placeholder="Email">
         <input type="password" id="pass" placeholder="Password">
-        <button onclick="signUp()">Register/Login</button>
+        <button onclick="login()">Log in / Sign Up</button>
     </div>
-    <hr>
-    <textarea id="postInput" placeholder="ဘာတွေပြောချင်လဲ..."></textarea>
-    <button onclick="addPost()">Post တင်မည်</button>
-    <div id="feed"></div>
-</div>
 
-<script>
-    const supabase = supabase.createClient(
-        'https://zsnsiolbetnyupgchtjr.supabase.co', 
-        'sb_publishable_tVQ4kq0C10UuptXe9Oycnw_BCnn4toi'
-    );
+    <div id="mainPage" class="hidden">
+        <h2 style="text-align:center;">Feed</h2>
+        <input type="text" id="postInput" placeholder="ဘာရေးမလဲ...">
+        <button onclick="addPost()">Post တင်မည်</button>
+        <div id="postsContainer"></div>
+        <button onclick="logout()" style="background:red;">Logout</button>
+    </div>
 
-    // ကောင့်ဖွင့်ခြင်း
-    async function signUp() {
-        const email = document.getElementById('email').value;
-        const password = document.getElementById('pass').value;
-        const { user, error } = await supabase.auth.signUp({ email, password });
-        alert(error ? error.message : "ကောင့်ဖွင့်/ဝင် ပြီးပါပြီ!");
-    }
+    <script>
+        // သင့်ရဲ့ Supabase Project URL နဲ့ Anon Key ကို ဒီမှာ ထည့်ပါ
+        const supabaseUrl = 'https://zsnsiolbetnyupgchtjr.supabase.co';
+        const supabaseKey = 'sb_publishable_tVQ4kq0C10UuptXe9Oycnw_BCnn4toi'; 
+        const supabase = supabase.createClient(supabaseUrl, supabaseKey);
 
-    // ပို့စ်တင်ခြင်း
-    async function addPost() {
-        const text = document.getElementById('postInput').value;
-        await supabase.from('posts').insert({ content: text });
-        loadPosts();
-    }
+        // Login ဝင်ခြင်း / Account အသစ်ဆောက်ခြင်း
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('pass').value;
+            
+            const { error } = await supabase.auth.signInWithPassword({ email, password });
+            
+            if (error) {
+                const { error: signUpError } = await supabase.auth.signUp({ email, password });
+                if (signUpError) { alert("Error: " + signUpError.message); return; }
+                alert("Account အသစ် ဆောက်ပြီးပါပြီ။");
+            }
+            showMain();
+        }
 
-    // ပို့စ်များပြသခြင်း
-    async function loadPosts() {
-        const { data } = await supabase.from('posts').select('*');
-        document.getElementById('feed').innerHTML = data.map(p => 
-            `<div class="post-card">${p.content}</div>`).join('');
-    }
-    loadPosts();
-</script>
+        // Main Page ကို ပြသခြင်း
+        function showMain() {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('mainPage').classList.remove('hidden');
+            loadPosts();
+        }
+
+        // ပို့စ်တင်ခြင်း
+        async function addPost() {
+            const content = document.getElementById('postInput').value;
+            if(!content) return;
+            const { error } = await supabase.from('posts').insert([{ content }]);
+            if (error) alert("Error: " + error.message);
+            else {
+                document.getElementById('postInput').value = '';
+                loadPosts();
+            }
+        }
+
+        // ပို့စ်များကို ပြန်ဖတ်ခြင်း
+        async function loadPosts() {
+            const { data } = await supabase.from('posts').select('*').order('created_at', { ascending: false });
+            const container = document.getElementById('postsContainer');
+            container.innerHTML = data.map(p => `<div class="post">${p.content}</div>`).join('');
+        }
+
+        function logout() { supabase.auth.signOut(); location.reload(); }
+    </script>
 </body>
 </html>
